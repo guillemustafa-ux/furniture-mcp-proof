@@ -28,6 +28,6 @@ export default new OAuthProvider<Env>({
 	authorizeEndpoint: "/authorize",
 	tokenEndpoint: "/token",
 	clientRegistrationEndpoint: "/register",
-	// The URL MCP clients connect to. Every token is bound to it.
+	// The URL MCP clients connect to. It is published as the protected resource in the OAuth metadata.
 	resourceMetadata: { resource: env.MCP_RESOURCE },
 });
