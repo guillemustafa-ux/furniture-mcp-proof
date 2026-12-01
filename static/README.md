@@ -13,15 +13,19 @@ the model searches the catalog, opens the pieces it likes and saves them to a pr
 - **The sign-in screen.** It is a demo login, not an identity provider: it accepts any email, checks no
   password and sends no email. The address only keeps each person's saved projects apart.
 
-The OAuth layer around that screen is real: dynamic client registration, authorization code with PKCE,
-and access tokens bound to the `/mcp` resource ([`workers-oauth-provider`](https://github.com/cloudflare/workers-oauth-provider)).
+The OAuth layer around that screen is real: dynamic client registration and authorization code with PKCE,
+from Cloudflare's [`workers-oauth-provider`](https://github.com/cloudflare/workers-oauth-provider).
 
 ## Connect it
 
-- **Claude** (where custom connectors are available): Settings → Connectors → Add custom connector →
-  paste the endpoint URL → Connect, then sign in with any email on the demo screen.
-- **MCP Inspector:** `npx @modelcontextprotocol/inspector`, transport "Streamable HTTP", the endpoint URL,
-  then run the OAuth flow from the Auth settings.
+- **Claude** (where custom connectors are available): open <https://claude.ai/settings/connectors>, choose
+  **Add custom connector**, paste the endpoint URL, then connect and sign in with any email on the demo
+  screen. Tested on 2026-12-01: Claude detected OAuth with dynamic client registration, and in a chat it
+  searched the catalog, saved a piece to a project and returned the cost summary.
+- **MCP Inspector** (not tested against this deployment): `npx @modelcontextprotocol/inspector`, transport
+  "Streamable HTTP", the endpoint URL, then run the OAuth flow from the Auth settings.
+
+Opened in a browser, the endpoint only answers 401: it is meant for MCP clients.
 
 ## Tools
 
@@ -36,15 +40,17 @@ and access tokens bound to the `/mcp` resource ([`workers-oauth-provider`](https
 Design choices:
 
 - The tools follow the designer's flow (find → inspect → shortlist → cost), not the shape of a catalog API.
-- Categories, materials and showrooms are enums, so the model cannot invent a value. Size and price limits
-  are inclusive, and the schema tells the model to convert inches to centimeters.
+- Categories, materials and showrooms are enums: a value outside those lists is rejected by the schema
+  before the tool runs. Size and price limits are inclusive, and the schema tells the model to convert
+  inches to centimeters.
 - A pagination cursor is bound to the filters that produced it; reusing it with other filters returns a
   tool error that says what to do.
-- Each result has a compact text for the model and `structuredContent` for clients that render it.
+- Each successful result has a compact text for the model and `structuredContent` for clients that render
+  it; errors are text only.
 - Read-only tools carry `readOnlyHint`; `save_to_project` carries `idempotentHint`.
 - Projects live in one SQLite-backed Durable Object per user. The user id comes from the OAuth token,
-  never from tool arguments, and a Durable Object handles one request at a time, so parallel tool calls
-  do not overwrite each other.
+  never from tool arguments. A save runs as one synchronous SQLite transaction inside that user's object,
+  so two saves sent in parallel cannot drop each other's pieces (by design; not covered by a test).
 - Consent uses the provider's one-time consent handle bound to a cookie. Two changes from the upstream
   template: its Reject button completed the authorization anyway, and its default path signed everyone in
   as the same hard-coded user.
@@ -53,7 +59,8 @@ Design choices:
 
 ```sh
 npm install
-npm test        # 22 tests: filtering, pagination, zero-result advice, tools over Streamable HTTP, per-user isolation
+npm test        # 22 tests: filtering, pagination, zero-result advice, tools over Streamable HTTP,
+                #   per-user isolation (against an in-memory project store)
 npm run type-check
 node scripts/e2e-live.mjs https://<your-worker>.workers.dev   # OAuth + tool calls against a deployment
 ```

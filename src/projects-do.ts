@@ -3,8 +3,8 @@ import { type ItemInput, type ProjectInfo, type ProjectStore, type StoredItem, p
 
 /**
  * One instance per signed-in user (addressed by idFromName(userId)), backed by its own
- * SQLite database. A Durable Object runs one request at a time, so parallel tool calls
- * from the model cannot lose each other's writes.
+ * SQLite database. Each save is one synchronous transaction, so parallel saves from the
+ * model cannot drop each other's rows.
  */
 export class UserProjects extends DurableObject<Env> implements ProjectStore {
 	constructor(ctx: DurableObjectState, env: Env) {
