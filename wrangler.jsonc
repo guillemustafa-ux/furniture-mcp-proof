@@ -1,0 +1,30 @@
+/**
+ * For more details on how to configure Wrangler, refer to:
+ * https://developers.cloudflare.com/workers/wrangler/configuration/
+ */
+{
+	"$schema": "node_modules/wrangler/config-schema.json",
+	"name": "furniture-mcp-proof",
+	"main": "src/index.ts",
+	"compatibility_date": "2025-03-10",
+	"compatibility_flags": ["nodejs_compat"],
+	// The URL MCP clients connect to. Every OAuth token is bound to it.
+	"vars": {
+		"MCP_RESOURCE": "https://furniture-mcp-proof.guille-mustafa.workers.dev/mcp",
+	},
+	"kv_namespaces": [
+		{
+			"binding": "OAUTH_KV",
+			"id": "9b53fe554e0245c595a21c6dfa23057e",
+		},
+	],
+	// One SQLite-backed Durable Object per signed-in user holds that user's projects.
+	"durable_objects": {
+		"bindings": [{ "name": "USER_PROJECTS", "class_name": "UserProjects" }],
+	},
+	"migrations": [{ "tag": "v1", "new_sqlite_classes": ["UserProjects"] }],
+	"observability": {
+		"enabled": true,
+	},
+	"assets": { "directory": "./static/", "binding": "ASSETS" },
+}
